@@ -100,27 +100,27 @@ function nosnoc_schumacher_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=:heuri
         -sin(phi[i, j]) * vx[i, j] + cos(phi[i, j]) * vy[i, j]
     )
     # Initial position for multipliers
-    @constraint(model, λ[1, 0, 1] ==  g[1, 1] - μ[1, 0])
-    @constraint(model, λ[1, 0, 2] == -g[1, 1] - μ[1, 0])
+    @constraint(model, λ[1, 0, 1] == -g[1, 1] - μ[1, 0])
+    @constraint(model, λ[1, 0, 2] ==  g[1, 1] - μ[1, 0])
     # Dynamics
     @expressions(
         model,
         begin
-            dqx[i=1:nh, j=1:nc], sot * vx[i, j]
-            dqy[i=1:nh, j=1:nc], sot * vy[i, j]
+            dqx[i=1:nh, j=1:nc], sot * vx[i, j+1]
+            dqy[i=1:nh, j=1:nc], sot * vy[i, j+1]
             dvx[i=1:nh, j=1:nc],
             sot * (
-                a[div(i-1, nfe)+1] * cos(phi[i, j]) -
-                μN * (θ[i, j, 1] - θ[i, j, 2]) * sin(phi[i, j])
+                a[div(i-1, nfe)+1] * cos(phi[i, j+1]) -
+                μN * (θ[i, j, 1] - θ[i, j, 2]) * sin(phi[i, j+1])
             )
             dvy[i=1:nh, j=1:nc],
             sot * (
-                a[div(i-1, nfe)+1] * sin(phi[i, j]) +
-                μN * (θ[i, j, 1] - θ[i, j, 2]) * cos(phi[i, j])
+                a[div(i-1, nfe)+1] * sin(phi[i, j+1]) +
+                μN * (θ[i, j, 1] - θ[i, j, 2]) * cos(phi[i, j+1])
             )
             dph[i=1:nh, j=1:nc],
             sot *
-            (s[div(i-1, nfe)+1] * (cos(phi[i, j]) * vx[i, j] + sin(phi[i, j]) * vy[i, j]))
+            (s[div(i-1, nfe)+1] * (cos(phi[i, j+1]) * vx[i, j+1] + sin(phi[i, j+1]) * vy[i, j+1]))
         end
     )
     # Collocations
@@ -173,8 +173,8 @@ function nosnoc_schumacher_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=:heuri
     # Stewart model
     @constraints(model, begin
         [i=1:nh, j=1:nc], sum(θ[i, j, k] for k in 1:nf) == 1.0
-        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
-        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
+        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
+        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
     end)
     # Switch detection
     @constraints(

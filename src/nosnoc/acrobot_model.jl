@@ -153,28 +153,29 @@ function nosnoc_acrobot_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=:heuristi
     )
 
     # Initial position for multipliers
-    @constraint(model, λ1[1, 0, 1] ==  g1[1, 1] - μ1[1, 0])  # q1_dot > 0
-    @constraint(model, λ1[1, 0, 2] == -g1[1, 1] - μ1[1, 0])  # q1_dot < 0
+    @constraint(model, λ1[1, 0, 1] == -g1[1, 1] - μ1[1, 0])  # q1_dot > 0
+    @constraint(model, λ1[1, 0, 2] ==  g1[1, 1] - μ1[1, 0])  # q1_dot < 0
 
-    @constraint(model, λ2[1, 0, 1] ==  g2[1, 1] - μ2[1, 0])  # q2_dot > 0
-    @constraint(model, λ2[1, 0, 2] == -g2[1, 1] - μ2[1, 0])  # q2_dot < 0
+    @constraint(model, λ2[1, 0, 1] == -g2[1, 1] - μ2[1, 0])  # q2_dot > 0
+    @constraint(model, λ2[1, 0, 2] ==  g2[1, 1] - μ2[1, 0])  # q2_dot < 0
 
     # Mass matrix, Coriolis, gravity, viscous friction expressions
+    # Convention: M q̈ + C + G + F_v = τ, with q = 0 hanging down (q1 = π upright)
     @expressions(
         model,
         begin
-            M11[i=1:nh, j=1:nc], m1*l1^2/3 + m2*(l1^2 + l2^2/3 + l1*l2*cos(q2[i, j]))
-            M12[i=1:nh, j=1:nc], m2*(l2^2/3 + l1*l2*cos(q2[i, j])/2)
+            M11[i=1:nh, j=1:nc], m1*l1^2/3 + m2*(l1^2 + l2^2/3 + l1*l2*cos(q2[i, j+1]))
+            M12[i=1:nh, j=1:nc], m2*(l2^2/3 + l1*l2*cos(q2[i, j+1])/2)
             M22[i=1:nh, j=1:nc], m2*l2^2/3
 
-            C1[i=1:nh, j=1:nc], -m2*l1*l2*sin(q2[i, j])*(2*q1_dot[i, j]*q2_dot[i, j] + q2_dot[i, j]^2)/2
-            C2[i=1:nh, j=1:nc], m2*l1*l2*sin(q2[i, j])*(q1_dot[i, j]^2)/2
+            C1[i=1:nh, j=1:nc], -m2*l1*l2*sin(q2[i, j+1])*(2*q1_dot[i, j+1]*q2_dot[i, j+1] + q2_dot[i, j+1]^2)/2
+            C2[i=1:nh, j=1:nc], m2*l1*l2*sin(q2[i, j+1])*(q1_dot[i, j+1]^2)/2
 
-            G1[i=1:nh, j=1:nc], -g*(m1*l1/2 + m2*l1)*sin(q1[i, j]) - g*m2*l2/2*sin(q1[i, j] + q2[i, j])
-            G2[i=1:nh, j=1:nc], -g*m2*l2/2*sin(q1[i, j] + q2[i, j])
+            G1[i=1:nh, j=1:nc], g*(m1*l1/2 + m2*l1)*sin(q1[i, j+1]) + g*m2*l2/2*sin(q1[i, j+1] + q2[i, j+1])
+            G2[i=1:nh, j=1:nc], g*m2*l2/2*sin(q1[i, j+1] + q2[i, j+1])
 
-            F_v1[i=1:nh, j=1:nc], -b1*q1_dot[i, j]
-            F_v2[i=1:nh, j=1:nc], -b2*q2_dot[i, j]
+            F_v1[i=1:nh, j=1:nc], b1*q1_dot[i, j+1]
+            F_v2[i=1:nh, j=1:nc], b2*q2_dot[i, j+1]
         end
     )
 
@@ -233,8 +234,8 @@ function nosnoc_acrobot_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=:heuristi
     @expressions(
         model,
         begin
-            dq1[i=1:nh, j=1:nc], q1_dot[i, j]
-            dq2[i=1:nh, j=1:nc], q2_dot[i, j]
+            dq1[i=1:nh, j=1:nc], q1_dot[i, j+1]
+            dq2[i=1:nh, j=1:nc], q2_dot[i, j+1]
             dq1_dot[i=1:nh, j=1:nc], q1_ddot_base[i, j] +
                                       θ1[i, j, 1] * q1_ddot_coulomb1_mode1[i, j] +
                                       θ1[i, j, 2] * q1_ddot_coulomb1_mode2[i, j] +
@@ -283,15 +284,15 @@ function nosnoc_acrobot_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=:heuristi
     # Stewart model for subsystem 1
     @constraints(model, begin
         [i=1:nh, j=1:nc], sum(θ1[i, j, k] for k in 1:nf1) == 1.0
-        [i=1:nh, j=0:nc],  g1[i, j+1] - λ1[i, j, 1] - μ1[i, j] == 0
-        [i=1:nh, j=0:nc], -g1[i, j+1] - λ1[i, j, 2] - μ1[i, j] == 0
+        [i=1:nh, j=0:nc], -g1[i, j+1] - λ1[i, j, 1] - μ1[i, j] == 0
+        [i=1:nh, j=0:nc],  g1[i, j+1] - λ1[i, j, 2] - μ1[i, j] == 0
     end)
 
     # Stewart model for subsystem 2
     @constraints(model, begin
         [i=1:nh, j=1:nc], sum(θ2[i, j, k] for k in 1:nf2) == 1.0
-        [i=1:nh, j=0:nc],  g2[i, j+1] - λ2[i, j, 1] - μ2[i, j] == 0
-        [i=1:nh, j=0:nc], -g2[i, j+1] - λ2[i, j, 2] - μ2[i, j] == 0
+        [i=1:nh, j=0:nc], -g2[i, j+1] - λ2[i, j, 1] - μ2[i, j] == 0
+        [i=1:nh, j=0:nc],  g2[i, j+1] - λ2[i, j, 2] - μ2[i, j] == 0
     end)
 
     # Switch detection for subsystem 1

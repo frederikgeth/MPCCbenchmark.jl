@@ -85,13 +85,12 @@ function MPCCBenchmark.solve_model(config::CCOptRelaxationJuMP, model)
     ind_x2 = getfield.(ind_cc2, :value)
 
     nlp = MathOptNLPModel(model)
-    mpcc = CCOpt.MPCCModelVarVar(nlp, ind_x1, ind_x2)
+    mpcc = CCOpt.MPCCModel(nlp, ind_x1, ind_x2)
 
     madnlpc_opts = CCOpt.RelaxationOptions(
         ;
         print_level=MadNLP.INFO,
         relaxation=CCOpt.ScholtesRelaxation,
-        use_magic_step=false,
         use_specialized_barrier_update=true,
         center_complementarities=true,
     )
@@ -139,7 +138,7 @@ function MPCCBenchmark.solve_model(config::MadNLPHomotopyJuMP, model)
     ind_x2 = getfield.(ind_cc2, :value)
 
     nlp = MathOptNLPModel(model)
-    mpcc = CCOpt.MPCCModelVarVar(nlp, ind_x1, ind_x2)
+    mpcc = CCOpt.MPCCModel(nlp, ind_x1, ind_x2)
 
 
     homotopy_opts = CCOpt.HomotopySolverOptions(max_inner_iter=config.max_iter)

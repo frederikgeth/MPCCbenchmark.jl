@@ -17,7 +17,7 @@ model = MPCCBenchmark.nosnoc_sliding_mode_ocp_model(N, nfe, collocation; step_eq
 # Solve problem with Ipopt
 ######
 JuMP.set_optimizer(model, () -> MathOptComplements.Optimizer(Ipopt.Optimizer()))
-MOI.set(model, MathOptComplements.RelaxationMethod(), ComplementOpt.ScholtesRelaxation(1e-6))
+MOI.set(model, MathOptComplements.DefaultComplementarityReformulation(), MathOptComplements.ScholtesRelaxation(1e-5))
 JuMP.set_optimizer_attribute(model, "mu_strategy", "adaptive")
 JuMP.set_optimizer_attribute(model, "bound_relax_factor", 0.0)
 JuMP.set_optimizer_attribute(model, "bound_push", 1e-1)
@@ -51,11 +51,11 @@ xlb, xub = minimum(x), maximum(x)
 ylb, yub = minimum(x), maximum(x)
 xvals = xlb:0.01:xub
 yvals = ylb:0.01:yub
-q1(y) = 0.15*y^2
-q2(x) = 0.05*x^3
+q11(y) = 0.15*y^2
+q22(x) = 0.05*x^3
 
-plot!(q1.(yvals), yvals, label="c1", subplot=1, lw=0.5)
-plot!(xvals, q2.(xvals), label="c2", subplot=1, lw=0.5)
+plot!(q11.(yvals), yvals, label="c1", subplot=1, lw=0.5)
+plot!(xvals, q22.(xvals), label="c2", subplot=1, lw=0.5)
 plot!(x, y, label="Trajectory", subplot=1, lw=2.0)
 title!("Trajectory", subplot=1)
 
@@ -79,6 +79,6 @@ plot!(tm[1:end-1], λ2, subplot=4, label="λ2")
 title!("Stewart multipliers λ", subplot=4)
 xlabel!("Time", subplot=4)
 
-# plot!(tm[1:end-1], h, label=nothing, subplot=6)
+plot!(tm[1:end-1], h, label=nothing, subplot=6)
 title!("Timestep Δh", subplot=6)
 xlabel!("Time", subplot=6)

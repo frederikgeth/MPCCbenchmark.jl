@@ -58,13 +58,12 @@ function nosnoc_sliding_mode_ocp_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=
     # Switch detection
     @variable(model, 0.0 <= λs[1:nh, 1:nf, 1:nsys], start=0.0)
     @variable(model, 0.0 <= θs[1:nh, 1:nf, 1:nsys], start=0.5)
-    # TODO
     if step_eq == :lcc
-        @variable(model, 0.0 <= πλ[1:(nh-1), 1:nf])
-        @variable(model, 0.0 <= πθ[1:(nh-1), 1:nf])
-        @variable(model, 0.0 <= τ1[1:(nh-1), 1:nf])
-        @variable(model, 0.0 <= τ2[1:(nh-1), 1:nf])
-        @variable(model, 0.0 <= vcc[1:(nh-1), 1:nf])
+        @variable(model, 0.0 <= πλ[1:(nh-1), 1:nf, 1:nsys])
+        @variable(model, 0.0 <= πθ[1:(nh-1), 1:nf, 1:nsys])
+        @variable(model, 0.0 <= τ1[1:(nh-1), 1:nf, 1:nsys])
+        @variable(model, 0.0 <= τ2[1:(nh-1), 1:nf, 1:nsys])
+        @variable(model, 0.0 <= vcc[1:(nh-1), 1:nf, 1:nsys])
     end
 
     # TODO
@@ -98,16 +97,16 @@ function nosnoc_sliding_mode_ocp_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=
     )
     # Initial position for multipliers
     for (s, g) in enumerate([g1, g2])
-        @constraint(model, λ[1, 0, 1, s] ==  g[1, 1] - μ[1, 0, s])
-        @constraint(model, λ[1, 0, 2, s] == -g[1, 1] - μ[1, 0, s])
+        @constraint(model, λ[1, 0, 1, s] == -g[1, 1] - μ[1, 0, s])
+        @constraint(model, λ[1, 0, 2, s] ==  g[1, 1] - μ[1, 0, s])
     end
 
     # Dynamics
     @expressions(
         model,
         begin
-            dx1[i=1:nh, j=1:nc], v1[i, j] + (θ[i, j, 2, 1] - θ[i, j, 1, 1])
-            dx2[i=1:nh, j=1:nc], v2[i, j] + (θ[i, j, 2, 2] - θ[i, j, 1, 2])
+            dx1[i=1:nh, j=1:nc], v1[i, j+1] + (θ[i, j, 2, 1] - θ[i, j, 1, 1])
+            dx2[i=1:nh, j=1:nc], v2[i, j+1] + (θ[i, j, 2, 2] - θ[i, j, 1, 2])
             dv1[i=1:nh, j=1:nc], u1[div(i-1, nfe) + 1]
             dv2[i=1:nh, j=1:nc], u2[div(i-1, nfe) + 1]
         end
@@ -145,8 +144,8 @@ function nosnoc_sliding_mode_ocp_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=
     for (s, g) in enumerate([g1, g2])
         @constraints(model, begin
             [i=1:nh, j=1:nc], sum(θ[i, j, k, s] for k in 1:nf) == 1.0
-            [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 1, s] - μ[i, j, s] == 0
-            [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 2, s] - μ[i, j, s] == 0
+            [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 1, s] - μ[i, j, s] == 0
+            [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 2, s] - μ[i, j, s] == 0
         end)
         # Switch detection
         @constraints(
@@ -165,27 +164,27 @@ function nosnoc_sliding_mode_ocp_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=
             model,
             begin
                 # OR
-                [t=1:(nh-1), j=1:nf], πλ[t, j] >= λs[t, j]
-                [t=1:(nh-1), j=1:nf], πλ[t, j] >= λs[t+1, j]
-                [t=1:(nh-1), j=1:nf], πλ[t, j] <= λs[t, j] + λs[t+1, j]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], πλ[t, j, s] >= λs[t, j, s]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], πλ[t, j, s] >= λs[t+1, j, s]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], πλ[t, j, s] <= λs[t, j, s] + λs[t+1, j, s]
                 # OR
-                [t=1:(nh-1), j=1:nf], πθ[t, j] >= θs[t, j]
-                [t=1:(nh-1), j=1:nf], πθ[t, j] >= θs[t+1, j]
-                [t=1:(nh-1), j=1:nf], πθ[t, j] <= θs[t, j] + θs[t+1, j]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], πθ[t, j, s] >= θs[t, j, s]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], πθ[t, j, s] >= θs[t+1, j, s]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], πθ[t, j, s] <= θs[t, j, s] + θs[t+1, j, s]
                 # AND
-                [t=1:(nh-1), j=1:nf], vcc[t, j] <= πλ[t, j]
-                [t=1:(nh-1), j=1:nf], vcc[t, j] <= πθ[t, j]
-                [t=1:(nh-1), j=1:nf], vcc[t, j] >= πθ[t, j] - τ1[t, j]
-                [t=1:(nh-1), j=1:nf], πθ[t, j] - πλ[t, j] == τ1[t, j] - τ2[t, j]
-                [t=1:(nh-1), j=1:nf], [τ1[t, j], τ2[t, j]] ∈ MOI.Complements(2)
+                [t=1:(nh-1), j=1:nf, s=1:nsys], vcc[t, j, s] <= πλ[t, j, s]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], vcc[t, j, s] <= πθ[t, j, s]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], vcc[t, j, s] >= πθ[t, j, s] - τ1[t, j, s]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], πθ[t, j, s] - πλ[t, j, s] == τ1[t, j, s] - τ2[t, j, s]
+                [t=1:(nh-1), j=1:nf, s=1:nsys], [τ1[t, j, s], τ2[t, j, s]] ∈ MOI.Complements(2)
             end
         )
-        # Step equilibration
+        # Step equilibration: a switch in any subsystem frees the step
         @constraints(
             model,
             begin
-                [t=1:(nh-1)], -big_M * sum(vcc[t, j] for j in 1:nf) <= (h[t+1] - h[t])
-                [t=1:(nh-1)], (h[t+1] - h[t]) <= big_M * sum(vcc[t, j] for j in 1:nf)
+                [t=1:(nh-1)], -big_M * sum(vcc[t, j, s] for j in 1:nf, s in 1:nsys) <= (h[t+1] - h[t])
+                [t=1:(nh-1)], (h[t+1] - h[t]) <= big_M * sum(vcc[t, j, s] for j in 1:nf, s in 1:nsys)
             end
         )
         @expression(model, step_eq_cost, 0)

@@ -11,7 +11,7 @@ using Plots
 ######
 N = 100
 nfe = 2
-collocation = MPCCBenchmark.RadauIIA(1)
+collocation = MPCCBenchmark.RadauIIA(2)
 model = MPCCBenchmark.nosnoc_schumacher_model(N, nfe, collocation; step_eq=:lcc, big_M=1e-2)
 
 ######
@@ -19,7 +19,7 @@ model = MPCCBenchmark.nosnoc_schumacher_model(N, nfe, collocation; step_eq=:lcc,
 #####
 
 JuMP.set_optimizer(model, () -> MathOptComplements.Optimizer(Ipopt.Optimizer()))
-MOI.set(model, MathOptComplements.RelaxationMethod(), ComplementOpt.ScholtesRelaxation(1e-5))
+MOI.set(model, MathOptComplements.DefaultComplementarityReformulation(), MathOptComplements.ScholtesRelaxation(1e-5))
 JuMP.set_optimizer_attribute(model, "mu_strategy", "adaptive")
 JuMP.set_optimizer_attribute(model, "bound_relax_factor", 0.0)
 JuMP.set_optimizer_attribute(model, "bound_push", 1e-1)
