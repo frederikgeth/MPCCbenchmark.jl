@@ -90,27 +90,27 @@ function nosnoc_cart_pole_with_friction_model(N, nfe, rk::RKScheme; big_M=1e5, r
         v[i, j, 1]
     )
     # Initial position for multipliers
-    @constraint(model, λ[1, 0, 1] ==  g[1, 1] - μ[1, 0])
-    @constraint(model, λ[1, 0, 2] == -g[1, 1] - μ[1, 0])
+    @constraint(model, λ[1, 0, 1] == -g[1, 1] - μ[1, 0])
+    @constraint(model, λ[1, 0, 2] ==  g[1, 1] - μ[1, 0])
     # Dynamics
     @expression(
         model,
         invM[i=1:nh, j=1:nc],
-        1 / ((m1+m2)*m2*ll^2 - m2^2*ll^2*cos(q[i, j, 2])) .* [m2 * ll^2    -m2*ll*cos(q[i, j, 2]);
-                                                            -m2*ll*cos(q[i, j, 2])   m1+m2]
+        1 / ((m1+m2)*m2*ll^2 - m2^2*ll^2*cos(q[i, j+1, 2])^2) .* [m2 * ll^2    -m2*ll*cos(q[i, j+1, 2]);
+                                                            -m2*ll*cos(q[i, j+1, 2])   m1+m2]
     )
     @expression(
         model,
         force[i=1:nh, j=1:nc],
         [
-            u[div(i-1, nfe)+1] - m2*ll*v[i, j, 2]^2*sin(q[i, j, 2]) - μ_fric * (θ[i, j, 1] - θ[i, j, 2]) ;
-            -m2*gravity*ll*sin(q[i, j, 2])
+            u[div(i-1, nfe)+1] + m2*ll*v[i, j+1, 2]^2*sin(q[i, j+1, 2]) - μ_fric * (θ[i, j, 1] - θ[i, j, 2]) ;
+            -m2*gravity*ll*sin(q[i, j+1, 2])
         ]
     )
     @expressions(
         model,
         begin
-            dq[i=1:nh, j=1:nc, l=1:2], v[i, j, l]
+            dq[i=1:nh, j=1:nc, l=1:2], v[i, j+1, l]
             dv[i=1:nh, j=1:nc, l=1:2], invM[i, j][l, 1] * force[i, j][1] + invM[i, j][l, 2] * force[i, j][2]
         end
     )
@@ -142,8 +142,8 @@ function nosnoc_cart_pole_with_friction_model(N, nfe, rk::RKScheme; big_M=1e5, r
     # Stewart model
     @constraints(model, begin
         [i=1:nh, j=1:nc], sum(θ[i, j, k] for k in 1:nf) == 1.0
-        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
-        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
+        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
+        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
     end)
     # Switch detection
     @constraints(

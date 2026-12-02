@@ -118,7 +118,7 @@ function nosnoc_liquid_gas_tank_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=:
         f[i=1:nh, j=1:nc],
         begin
             stage = div(i - 1, nfe) + 1
-            P_ij = x[i, j, 1] * Rgas * T_gas / (V - x[i, j, 2] / ρ_L)
+            P_ij = x[i, j+1, 1] * Rgas * T_gas / (V - x[i, j+1, 2] / ρ_L)
             ΔP   = P_ij - P_out
             L_ij = k_L * u[stage] * ΔP
             G_ij = k_G * u[stage] * ΔP
@@ -158,8 +158,8 @@ function nosnoc_liquid_gas_tank_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=:
     # Stewart constraints
     @constraints(model, begin
         [i=1:nh, j=1:nc], sum(θ[i, j, k] for k in 1:nf) == 1.0
-        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
-        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
+        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
+        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
     end)
 
     # Switch detection + complementary slackness
@@ -177,11 +177,19 @@ function nosnoc_liquid_gas_tank_model(N, nfe, rk::RKScheme; big_M=1e5, step_eq=:
         @constraints(
             model,
             begin
-                # logical constraints
-                [t=1:(nh-1), j=1:nf], πλ[t, j] + λs[t, j] == λs[t+1, j]
-                [t=1:(nh-1), j=1:nf], πθ[t, j] + θs[t+1, j] == θs[t, j]
-                [t=1:(nh-1), j=1:nf], θs[t, j] - πλ[t, j] - τ1[t, j] == 0
-                [t=1:(nh-1), j=1:nf], λs[t, j] - πθ[t, j] - τ2[t, j] == 0
+                # OR
+                [t=1:(nh-1), j=1:nf], πλ[t, j] >= λs[t, j]
+                [t=1:(nh-1), j=1:nf], πλ[t, j] >= λs[t+1, j]
+                [t=1:(nh-1), j=1:nf], πλ[t, j] <= λs[t, j] + λs[t+1, j]
+                # OR
+                [t=1:(nh-1), j=1:nf], πθ[t, j] >= θs[t, j]
+                [t=1:(nh-1), j=1:nf], πθ[t, j] >= θs[t+1, j]
+                [t=1:(nh-1), j=1:nf], πθ[t, j] <= θs[t, j] + θs[t+1, j]
+                # AND
+                [t=1:(nh-1), j=1:nf], vcc[t, j] <= πλ[t, j]
+                [t=1:(nh-1), j=1:nf], vcc[t, j] <= πθ[t, j]
+                [t=1:(nh-1), j=1:nf], vcc[t, j] >= πθ[t, j] - τ1[t, j]
+                [t=1:(nh-1), j=1:nf], πθ[t, j] - πλ[t, j] == τ1[t, j] - τ2[t, j]
                 [t=1:(nh-1), j=1:nf], [τ1[t, j], τ2[t, j]] ∈ MOI.Complements(2)
             end
         )

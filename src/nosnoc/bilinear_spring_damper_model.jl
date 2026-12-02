@@ -117,20 +117,20 @@ function nosnoc_bilinear_spring_damper_model(N, nfe, rk::RKScheme; big_M=1e5, st
     )
 
     # Initial position for multipliers
-    @constraint(model, λ[1, 0, 1] == -g[1, 1] - μ[1, 0])  # c < 0 region
-    @constraint(model, λ[1, 0, 2] ==  g[1, 1] - μ[1, 0])  # c > 0 region
+    @constraint(model, λ[1, 0, 1] ==  g[1, 1] - μ[1, 0])  # c < 0 region
+    @constraint(model, λ[1, 0, 2] == -g[1, 1] - μ[1, 0])  # c > 0 region
 
     # Dynamics
     @expressions(
         model,
         begin
             # Mode 1: x < 0 (negative region, spring constant k1)
-            dx1_mode1[i=1:nh, j=1:nc], x2[i, j]
-            dx2_mode1[i=1:nh, j=1:nc], -k1/m*x1[i, j] - c/m*x2[i, j] + 1/m*U[div(i-1, nfe)+1]
+            dx1_mode1[i=1:nh, j=1:nc], x2[i, j+1]
+            dx2_mode1[i=1:nh, j=1:nc], -k1/m*x1[i, j+1] - c/m*x2[i, j+1] + 1/m*U[div(i-1, nfe)+1]
 
             # Mode 2: x > 0 (positive region, spring constant k2)
-            dx1_mode2[i=1:nh, j=1:nc], x2[i, j]
-            dx2_mode2[i=1:nh, j=1:nc], -k2/m*x1[i, j] - c/m*x2[i, j] + 1/m*U[div(i-1, nfe)+1]
+            dx1_mode2[i=1:nh, j=1:nc], x2[i, j+1]
+            dx2_mode2[i=1:nh, j=1:nc], -k2/m*x1[i, j+1] - c/m*x2[i, j+1] + 1/m*U[div(i-1, nfe)+1]
 
             # Combined dynamics using Stewart multipliers
             dx1[i=1:nh, j=1:nc], θ[i, j, 1] * dx1_mode1[i, j] + θ[i, j, 2] * dx1_mode2[i, j]
@@ -166,8 +166,8 @@ function nosnoc_bilinear_spring_damper_model(N, nfe, rk::RKScheme; big_M=1e5, st
     # Stewart model
     @constraints(model, begin
         [i=1:nh, j=1:nc], sum(θ[i, j, k] for k in 1:nf) == 1.0
-        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
-        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
+        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
+        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
     end)
 
     # Switch detection

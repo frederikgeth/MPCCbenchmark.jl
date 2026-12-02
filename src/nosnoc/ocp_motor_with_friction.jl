@@ -90,18 +90,18 @@ function nosnoc_motor_with_friction_model(N, nfe, rk::RKScheme; big_M=1e5, rho_h
         v1[i, j]
     )
     # Initial position for multipliers
-    @constraint(model, λ[1, 0, 1] ==  g[1, 1] - μ[1, 0])
-    @constraint(model, λ[1, 0, 2] == -g[1, 1] - μ[1, 0])
+    @constraint(model, λ[1, 0, 1] == -g[1, 1] - μ[1, 0])
+    @constraint(model, λ[1, 0, 2] ==  g[1, 1] - μ[1, 0])
 
     # Dynamics
     @expressions(
         model,
         begin
-            dx1[i=1:nh, j=1:nc], v1[i, j]
-            dx2[i=1:nh, j=1:nc], v2[i, j]
-            dv1[i=1:nh, j=1:nc], -k/m1*x1[i, j] - c/m1*v1[i, j] + k/m1*x2[i, j] + c/m1*v2[i, j] + K_F/m1*I[i, j] - F_R/m1 * (θ[i, j, 1] - θ[i, j, 2])
-            dv2[i=1:nh, j=1:nc], k/m2*x1[i, j] + c/m2*v1[i, j] - k/m2*x2[i, j] - c/m2*v2[i, j]
-            dI[i=1:nh, j=1:nc], -K_S/L*v1[i, j] - R/L*I[i, j] + 1/L * U[div(i-1, nfe)+1]
+            dx1[i=1:nh, j=1:nc], v1[i, j+1]
+            dx2[i=1:nh, j=1:nc], v2[i, j+1]
+            dv1[i=1:nh, j=1:nc], -k/m1*x1[i, j+1] - c/m1*v1[i, j+1] + k/m1*x2[i, j+1] + c/m1*v2[i, j+1] + K_F/m1*I[i, j+1] - F_R/m1 * (θ[i, j, 1] - θ[i, j, 2])
+            dv2[i=1:nh, j=1:nc], k/m2*x1[i, j+1] + c/m2*v1[i, j+1] - k/m2*x2[i, j+1] - c/m2*v2[i, j+1]
+            dI[i=1:nh, j=1:nc], -K_S/L*v1[i, j+1] - R/L*I[i, j+1] + 1/L * U[div(i-1, nfe)+1]
         end
     )
     # Collocations
@@ -139,8 +139,8 @@ function nosnoc_motor_with_friction_model(N, nfe, rk::RKScheme; big_M=1e5, rho_h
     # Stewart model
     @constraints(model, begin
         [i=1:nh, j=1:nc], sum(θ[i, j, k] for k in 1:nf) == 1.0
-        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
-        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
+        [i=1:nh, j=0:nc], -g[i, j+1] - λ[i, j, 1] - μ[i, j] == 0
+        [i=1:nh, j=0:nc],  g[i, j+1] - λ[i, j, 2] - μ[i, j] == 0
     end)
     # Switch detection
     @constraints(

@@ -78,6 +78,12 @@ function reformulate_to_standard_form!(model::MOI.ModelLike; support_lb=true)
                 continue
             end
 
+            # If x2 is free, the complementarity constraint reduces to x1 = 0.
+            if isinf(lb2) && isinf(ub2)
+                MOI.add_constraint(model, x1, MOI.EqualTo(0.0))
+                continue
+            end
+
             if isfinite(lb2) && isinf(ub2)
                 # Ensure x1 is well posed
                 if !iszero(lb1) || isfinite(ub1)

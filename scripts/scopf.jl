@@ -6,6 +6,7 @@ using MathOptComplements
 using Ipopt
 using ExaPowerIO
 using LinearAlgebra
+using MPCCModels
 
 using MadNLP, MadNLPHSL
 using CCOpt
@@ -33,7 +34,7 @@ ind_cc1, ind_cc2 = MPCCBenchmark.reformulate_to_standard_form!(JuMP.backend(mode
 # Get evaluator as NLPModels
 nlp = MathOptNLPModel(model)
 # Build a MPCC problem
-mpcc = CCOpt.MPCCModelVarVar(nlp, getfield.(ind_cc1, :value), getfield.(ind_cc2, :value))
+mpcc = MPCCModel(nlp, getfield.(ind_cc1, :value), getfield.(ind_cc2, :value))
 
 ######
 # Solve problem with CCOpt
@@ -41,8 +42,6 @@ mpcc = CCOpt.MPCCModelVarVar(nlp, getfield.(ind_cc1, :value), getfield.(ind_cc2,
 madnlpc_opts = CCOpt.RelaxationOptions(;
     print_level=MadNLP.INFO,
     relaxation=CCOpt.ScholtesRelaxation,
-    use_magic_step=false,
-    use_specialized_barrier_update=false,
 )
 solver = CCOpt.RelaxationSolver(
     mpcc;
